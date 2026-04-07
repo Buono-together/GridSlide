@@ -653,13 +653,13 @@ public class HUD : MonoBehaviour
                 break;
 
             case GameState.CascadePhase:
-                if (statusText != null) statusText.text = "Cascade — 카드를 자동 배치 중...";
+                if (statusText != null) statusText.text = "Cascade — 자동 Slide 중...";
                 // 드로우 패널을 Cascade 모드로
                 if (drawCardPanel != null)
                 {
                     drawCardPanel.SetActive(true);
                     if (drawCardTitle != null) drawCardTitle.text = "CASCADE";
-                    if (drawCardName != null) drawCardName.text = "자동 배치 중...";
+                    if (drawCardName != null) drawCardName.text = "자동 Slide 중...";
                     if (drawCardSymbol != null) drawCardSymbol.text = "";
                     if (drawCardCondition != null) drawCardCondition.text = "";
                     if (drawCardBg != null) drawCardBg.color = new Color(0.15f, 0.15f, 0.2f, 0.9f);
@@ -668,7 +668,7 @@ public class HUD : MonoBehaviour
         }
     }
 
-    private void HandleCascadeCard(CardData card, int row, int col)
+    private void HandleCascadeCard(CardData card, int index, int total)
     {
         if (scoreText != null)
         {
@@ -682,9 +682,9 @@ public class HUD : MonoBehaviour
             string hex = ColorUtility.ToHtmlStringRGB(symColor);
             string glyph = CardSymbolUtil.GetGlyph(card.symbol);
 
-            if (drawCardTitle != null) drawCardTitle.text = "CASCADE";
+            if (drawCardTitle != null) drawCardTitle.text = $"CASCADE ({index+1}/{total})";
             if (drawCardName != null) drawCardName.text = $"<color=#{hex}>{glyph} {card.cardName}</color>";
-            if (drawCardSymbol != null) drawCardSymbol.text = $"\u2192 ({row},{col})";
+            if (drawCardSymbol != null) drawCardSymbol.text = "Auto Slide";
 
             string desc = !string.IsNullOrEmpty(card.description)
                 ? card.description

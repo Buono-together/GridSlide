@@ -21,8 +21,8 @@ public enum GameState
 /// <summary>
 /// 라운드/턴 흐름을 관리하는 최상위 매니저
 ///
-/// 흐름 (12장 = Cascade 3장 + Slide 6장):
-/// RoundStart → CascadePhase → [WaitingForSlide → ProcessingSlide] ×6턴
+/// 흐름 (9장 = Cascade 6장 + Slide 3장):
+/// RoundStart → CascadePhase(6장 랜덤 진입점 자동 Slide) → [WaitingForSlide → ProcessingSlide] ×3턴
 ///   → 목표 달성 시 [BonusTurn → ProcessingSlide] ×남은 턴 → RoundClear
 ///   → 목표 미달 시 ScorePhase → RoundClear/RoundFail
 /// </summary>
@@ -32,8 +32,8 @@ public class GameManager : MonoBehaviour
 
     // === 설정 ===
     [Header("라운드 설정")]
-    [SerializeField] private int cascadeCount = 3;
-    private int turnsPerRound = 6; // Inspector 오버라이드 방지
+    [SerializeField] private int cascadeCount = 6;
+    private int turnsPerRound = 3; // DR-002: Cascade 6 + Slide 3
     [SerializeField] private int targetScore = 30;
 
     [Header("퇴장 보너스")]
@@ -184,7 +184,7 @@ public class GameManager : MonoBehaviour
         GridManager.Instance.ClearGrid();
         DeckManager.Instance.InitializeDeck();
 
-        Debug.Log($"[GameManager] 라운드 시작 — Cascade {cascadeCount}장 + Slide {TurnsPerRound}턴, 목표: {targetScore}점");
+        Debug.Log($"[GameManager] 라운드 시작 — Cascade {cascadeCount}장(자동 Slide) + Slide {TurnsPerRound}턴(수동), 목표: {targetScore}점");
         StartCoroutine(ExecuteCascadePhase());
     }
 
@@ -192,46 +192,80 @@ public class GameManager : MonoBehaviour
     // Cascade Phase
     // ============================================================
 
+    /// <summary>
+    /// DR-002: Cascade Phase — 랜덤 진입점에서 자동 Slide (밀림/퇴장 발생)
+    /// </summary>
     private IEnumerator ExecuteCascadePhase()
     {
         SetState(GameState.CascadePhase);
+
+        // 12개 진입점: 4방향 × GRID_SIZE
+        SlideDirection[] directions = { SlideDirection.FromLeft, SlideDirection.FromRight,
+                                        SlideDirection.FromTop, SlideDirection.FromBottom };
 
         for (int i = 0; i < cascadeCount; i++)
         {
             CardData card = DeckManager.Instance.DrawCard();
             if (card == null) break;
 
-            List<(int row, int col)> emptySlots = GridManager.Instance.GetEmptySlots();
-            int row, col;
+            // 랜덤 진입점 선택
+            SlideDirection dir = directions[UnityEngine.Random.Range(0, directions.Length)];
+            int lineIndex = UnityEngine.Random.Range(0, GridManager.GRID_SIZE);
 
-            if (emptySlots.Count == 0)
+            card.turnsOnGrid = 0;
+            CurrentCard = card; // HUD에서 현재 카드 표시용
+            OnCascadeCard?.Invoke(card, i, cascadeCount);
+
+            // 그리드 위 기존 카드 존재 턴 수 증가
+            IncrementTurnsOnGrid();
+
+            // 퇴장 카드 확인
+            CardData exitedCard = GridManager.Instance.PeekExitCard(dir, lineIndex);
+
+            // 자동 Slide 애니메이션
+            yield return StartCoroutine(GridManager.Instance.AnimateSlide(card, dir, lineIndex));
+
+            // 잠금 해제
+            GridManager.Instance.ClearLocks();
+
+            // 퇴장 효과 처리
+            if (exitedCard != null)
             {
-                row = UnityEngine.Random.Range(0, GridManager.GRID_SIZE);
-                col = UnityEngine.Random.Range(0, GridManager.GRID_SIZE);
+                ExitCountThisRound++;
+
+                if (exitedCard.symbol == ConsecutiveExitType && ConsecutiveExitCount > 0)
+                    ConsecutiveExitCount++;
+                else
+                {
+                    ConsecutiveExitType = exitedCard.symbol;
+                    ConsecutiveExitCount = 1;
+                }
+                if (ConsecutiveExitCount > MaxChainThisRound)
+                    MaxChainThisRound = ConsecutiveExitCount;
+
+                if (ExitEffectManager.Instance != null)
+                    ExitEffectManager.Instance.ProcessExitEffect(exitedCard, dir, lineIndex);
+
+                GridManager.Instance.RecordScores();
+                GridManager.Instance.RefreshVisuals();
+                GridManager.Instance.AnimateScoreChanges();
             }
-            else
-            {
-                int idx = UnityEngine.Random.Range(0, emptySlots.Count);
-                (row, col) = emptySlots[idx];
-            }
 
-            // 데이터 배치 (충돌 시 기존 카드 → 덱 하단)
-            card.turnsOnGrid = 0; // Cascade 배치: 0에서 시작, 첫 Slide 전 +1 → 1
-            CardData existing = GridManager.Instance.PlaceCardDataOnly(card, row, col);
-            if (existing != null)
-                DeckManager.Instance.AddToBottom(existing);
+            // 점수 갱신
+            CurrentScore = CalcLiveScore();
+            OnScoreCalculated?.Invoke(CurrentScore, targetScore);
 
-            // 드롭 애니메이션
-            yield return StartCoroutine(GridManager.Instance.AnimateCascadeDrop(card, row, col));
+            Debug.Log($"[Cascade] {i+1}/{cascadeCount} — {card.cardName} → {dir} line={lineIndex}" +
+                      (exitedCard != null ? $" (퇴장: {exitedCard.cardName})" : ""));
 
-            OnCascadeCard?.Invoke(card, row, col);
-
-            // 카드 사이 딜레이
+            // 카드 사이 딜레이 — 결과를 구경하는 시간
             if (i < cascadeCount - 1)
-                yield return new WaitForSeconds(0.3f);
+                yield return new WaitForSeconds(0.5f);
         }
 
-        // 최종 비주얼 동기화 (점수 배지 등)
+        CurrentCard = null;
+
+        // 최종 비주얼 동기화
         GridManager.Instance.RefreshVisuals();
         GridManager.Instance.DebugPrintGrid();
         RevealNextCard();

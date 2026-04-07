@@ -40,6 +40,7 @@ public class SlidePreviewManager : MonoBehaviour
     public void ShowPreview(SlideDirection direction, int lineIndex)
     {
         if (GameManager.Instance == null || GridManager.Instance == null) return;
+        if (GameManager.Instance.CurrentState == GameState.CascadePhase) return;
 
         CardData currentCard = GameManager.Instance.CurrentCard;
         if (currentCard == null) return;
