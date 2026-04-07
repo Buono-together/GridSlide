@@ -322,6 +322,10 @@ public class ArrowClickHandler : MonoBehaviour
             return;
         }
 
+        // 프리뷰 해제 후 실행 확정 (DR-001)
+        if (SlidePreviewManager.Instance != null)
+            SlidePreviewManager.Instance.HidePreview();
+
         HUD hud = FindAnyObjectByType<HUD>();
         if (hud != null) hud.ClearPreviewText();
         GameManager.Instance.PlayerSlide(direction, lineIndex);
@@ -362,6 +366,10 @@ public class ArrowClickHandler : MonoBehaviour
         // 이동 가이드 표시
         ShowSlideGuide();
 
+        // Slide 프리뷰 표시 (DR-001)
+        if (SlidePreviewManager.Instance != null)
+            SlidePreviewManager.Instance.ShowPreview(direction, lineIndex);
+
         // HUD 미리보기
         if (GridManager.Instance == null) return;
         CardData exitCard = GridManager.Instance.PeekExitCard(direction, lineIndex);
@@ -386,6 +394,10 @@ public class ArrowClickHandler : MonoBehaviour
     {
         if (!isLocked && spriteRenderer != null) spriteRenderer.color = normalColor;
         ClearSlideGuide();
+
+        // Slide 프리뷰 해제 (DR-001)
+        if (SlidePreviewManager.Instance != null)
+            SlidePreviewManager.Instance.HidePreview();
 
         HUD hud = FindAnyObjectByType<HUD>();
         if (hud != null) hud.ClearPreviewText();

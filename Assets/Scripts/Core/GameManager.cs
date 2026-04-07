@@ -101,6 +101,7 @@ public class GameManager : MonoBehaviour
         EnsureComponentExists<RelicManager>("RelicManager");
         EnsureComponentExists<StageManager>("StageManager");
         EnsureComponentExists<ShopManager>("ShopManager");
+        EnsureComponentExists<SlidePreviewManager>("SlidePreviewManager");
         EnsureHUDExists();
 
         if (StageManager.Instance != null)

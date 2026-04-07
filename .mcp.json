@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "ai-game-developer": {
+      "args": [
+        "port=27471",
+        "plugin-timeout=10000",
+        "client-transport=stdio",
+        "authorization=required",
+        "token=ay3NlC-IrWE6WKBiDLpEvbVp129FGOCjZeNoarrcifo"
+      ],
+      "command": "/Users/donghoon/buono_together/project-ns/GridSlide/Library/mcp-server/osx-arm64/unity-mcp-server"
+    }
+  }
+}
